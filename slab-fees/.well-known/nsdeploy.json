@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "slab_fees",
+      "front_man": "fee_clerk",
+      "aliases": [
+        "slab_fees",
+        "fee_clerk"
+      ],
+      "url": "slab_fees"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

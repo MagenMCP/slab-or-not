@@ -1,0 +1,18 @@
+{
+  "grader": "PSA",
+  "checked": "2026-12-26",
+  "pricesDated": "2026-12-10",
+  "country": "United States",
+  "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+  "official": "https://www.psacard.com/info/submission-updates",
+  "note": "Prices are per card. Return mail is extra. Turnaround is the grader's estimate in business days.",
+  "services": [
+    { "name": "Bulk", "price": 31.99, "maxValue": 500, "days": "90 to 110", "membersOnly": true, "rules": "Collectors Club members only, 15 cards or more, up to 50 cards a month" },
+    { "name": "Value", "price": 39.99, "maxValue": 500, "days": "75 to 85", "membersOnly": false, "rules": "" },
+    { "name": "Standard", "price": 59.99, "maxValue": 1000, "days": "60 to 70", "membersOnly": false, "rules": "" },
+    { "name": "Priority", "price": 79.99, "maxValue": 1500, "days": "40 to 50", "membersOnly": false, "rules": "" },
+    { "name": "Express", "price": 199, "maxValue": 2500, "days": "20 to 30", "membersOnly": false, "rules": "" },
+    { "name": "Super Express", "price": 349, "maxValue": 5000, "days": "10 to 15", "membersOnly": false, "rules": "" },
+    { "name": "Premier", "price": 599, "maxValue": 10000, "days": "7 to 10", "membersOnly": false, "rules": "" }
+  ]
+}

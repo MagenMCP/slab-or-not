@@ -1,0 +1,85 @@
+{
+  "brand": "Slab or Not",
+  "networks": [
+    {
+      "name": "slab_or_not",
+      "front_man": "card_desk",
+      "hocon": "./slab_or_not.network.json",
+      "description": "Ask whether your card is worth grading, try a what-if, or get a second opinion.",
+      "tags": [
+        "trading-cards",
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Should I grade the card on my desk, and why?",
+        "What if I mail four cards together instead of one?",
+        "What does it cost to grade a card worth $700 right now?",
+        "Raw it sells for $60, a 9 is $110 and a 10 is $320, with a $39.99 fee. How often does it need to be a 10?",
+        "Give me a second opinion on this card.",
+        "Is my card real or fake?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://localhost:8081"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls the partner sites in allowed_peers after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "slab_or_not",
+    "front_man": "card_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#21382d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "slab_or_not",
+        "front_man": "card_desk",
+        "aliases": [
+          "slab_or_not",
+          "card_desk"
+        ],
+        "url": "slab_or_not"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_desk",
+      "try_what_if",
+      "set_card_details",
+      "set_grading_fee",
+      "set_surface",
+      "check_break_even"
+    ]
+  }
+}

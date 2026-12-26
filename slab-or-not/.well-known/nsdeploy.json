@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "slab_or_not",
+      "front_man": "card_desk",
+      "aliases": [
+        "slab_or_not",
+        "card_desk"
+      ],
+      "url": "slab_or_not"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

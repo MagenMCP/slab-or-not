@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "slab_or_not"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

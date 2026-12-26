@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slab or Not: should you grade this card?</title>
+<meta name="description" content="Scan a football or Pokémon card with your camera. See its centering, corners and edges measured, and whether grading it would pay.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#bench">Slab or Not</a>
+  <nav><a href="#numbers">Prices</a><a href="#answer">Answer</a><a href="#assistant">Ask</a></nav>
+</header>
+
+<main>
+<section id="bench" class="bench" aria-labelledby="bench-title">
+  <div class="bench-in">
+    <div class="intro">
+      <h1 id="bench-title">Scan the card. See if grading pays.</h1>
+      <p>Front, back and all four corners. Your camera measures the card right here, and no picture leaves this device.</p>
+      <div class="buttons">
+        <button id="start" class="go">Start scan</button>
+        <button id="stop" class="plain" hidden>Stop camera</button>
+      </div>
+      <p class="demo-line">No card handy? Scan a made-up one: <button id="demo-clean" class="link">clean card</button> or <button id="demo-worn" class="link">played-with card</button></p>
+    </div>
+
+    <div class="stage-wrap"><div class="stage" id="stage">
+      <canvas id="view" aria-label="Camera view"></canvas>
+      <svg id="outline" viewBox="0 0 720 960" aria-hidden="true"></svg>
+    </div><p id="scan-status" class="scan-status" role="status">Lay the card on a plain, dark surface that stands out from its border.</p></div>
+
+    <div class="layout">
+      <h2>Six scans</h2>
+      <div class="spread" id="spread">
+        <button class="shot corner tl" data-station="topLeft"><canvas></canvas><span>Top left</span></button>
+        <button class="shot corner tr" data-station="topRight"><canvas></canvas><span>Top right</span></button>
+        <button class="shot whole front" data-station="front"><canvas></canvas><span>Front</span></button>
+        <button class="shot whole back" data-station="back"><canvas></canvas><span>Back</span></button>
+        <button class="shot corner bl" data-station="bottomLeft"><canvas></canvas><span>Bottom left</span></button>
+        <button class="shot corner br" data-station="bottomRight"><canvas></canvas><span>Bottom right</span></button>
+      </div>
+      <p class="hint">Tap a box to scan that part again.</p>
+      <details id="nudge" hidden>
+        <summary>The border lines look off</summary>
+        <p>Slide each line to where the printed border ends.</p>
+        <div id="nudge-rows"></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="numbers" class="sheet" aria-labelledby="numbers-title">
+  <h2 id="numbers-title">The card and its prices</h2>
+  <form id="desk-form" autocomplete="off">
+    <fieldset class="pick"><legend>Card</legend>
+      <label><input type="radio" name="kind" value="football" checked> Football</label>
+      <label><input type="radio" name="kind" value="pokemon"> Pokémon</label>
+    </fieldset>
+    <fieldset class="pick"><legend>Plan</legend>
+      <label><input type="radio" name="goal" value="sell" checked> Sell it</label>
+      <label><input type="radio" name="goal" value="keep"> Keep it</label>
+    </fieldset>
+    <label class="wide">Card name <input name="name" maxlength="80" placeholder="Year, set, player or character, number"></label>
+    <p class="wide note">Use recent sold prices, not asking prices.</p>
+    <label>Raw <span class="money"><input name="raw" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
+    <label>As a 10 <span class="money"><input name="g10" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
+    <label>As a 9 <span class="money"><input name="g9" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
+    <label>As an 8 <small>optional</small> <span class="money"><input name="g8" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
+    <fieldset class="wide surface"><legend>Surface: tilt the card under a lamp. What do you see?</legend>
+      <div id="surface"></div>
+    </fieldset>
+    <div class="wide fees">
+      <div><strong>Grading fee</strong><p id="fee-line">No fee yet.</p></div>
+      <div class="fee-controls">
+        <button type="button" id="get-fees" class="solid">Get current fees</button>
+        <label>Service <select id="service" disabled><option value="">Pick for me</option></select></label>
+        <label>Or type a fee <span class="money"><input id="typed-fee" type="number" min="1" max="20000" step="0.01"></span></label>
+      </div>
+      <p id="fee-status" role="status"></p>
+    </div>
+    <details class="wide"><summary>Selling and mailing costs</summary>
+      <div class="costs">
+        <label>Marketplace cut, % <input name="sellPercent" type="number" min="0" max="60" step="0.01"></label>
+        <label>Fee per sale, $ <input name="sellFlat" type="number" min="0" max="50" step="0.01"></label>
+        <label>Shipping to buyer, $ <input name="sellShipping" type="number" min="0" max="500" step="0.01"></label>
+        <label>Mail to grader, $ <input name="mailOut" type="number" min="0" max="500" step="0.01"></label>
+        <label>Return mail, $ <input name="mailBack" type="number" min="0" max="500" step="0.01"></label>
+        <label>Cards in the box, 1 to 4 <input name="boxCount" type="number" min="1" max="4" step="1"></label>
+      </div>
+      <p class="note">The 13.25% cut is eBay's trading card rate from its 2025 update. $19.99 is PSA's US return rate for 1 to 4 cards. The $8 and $5 mailing costs are our guesses. Change anything that doesn't match yours.</p>
+    </details>
+    <p id="form-error" class="wide" role="alert"></p>
+  </form>
+</section>
+
+<section id="answer" class="answer" aria-labelledby="answer-title" aria-live="polite">
+  <div class="label" id="label">
+    <div><h2 id="answer-title">Scan the card and add prices</h2><p id="answer-line">You'll get a grade-it-or-not answer here, with the math.</p></div>
+    <div class="label-side" id="label-side"></div>
+  </div>
+  <div class="answer-grid">
+    <div id="odds"></div>
+    <div id="findings"></div>
+  </div>
+</section>
+
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask about this card</h2>
+  <p>The assistant reads your measurements and prices, tries what-ifs, gets a second opinion, and can ask our fee site for current grading fees.</p>
+  <p class="assistant-note">Your messages, measurements and prices go to the AI provider you choose below. Your card pictures never do.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Slab or Not gives estimates, not grades, and nobody can promise what a grader or a buyer will do. It isn't connected to PSA, eBay, The Pokémon Company or the NFL.</p>
+  <p id="partner-line">Grading fees come from <a id="fee-site" href="http://localhost:8081/">Slab Fees</a>, a separate site. <a href="how-it-works.html">How the measuring works</a>.</p>
+</footer>
+</body>
+</html>
