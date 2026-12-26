@@ -25,6 +25,14 @@ export class Desk {
   onChange(fn) { this.listeners.push(fn); }
   changed() { for (const fn of this.listeners) fn(this); }
 
+  /** What survives a reload in this tab. Pictures are kept by the page, not here. */
+  save() { return { card: this.card, prices: this.prices, scans: this.scans, surface: this.surface, costs: this.costs, services: this.services, feeInfo: this.feeInfo, picked: this.picked, demo: this.demo }; }
+  restore(s) {
+    if (!s || typeof s !== "object" || !s.card || !s.prices || !s.scans) return;
+    const listed = s.picked && (s.services || []).find((x) => x.name === s.picked.name && x.price === s.picked.price);
+    Object.assign(this, { card: { ...this.card, ...s.card }, prices: { ...this.prices, ...s.prices }, scans: s.scans, surface: s.surface || null, costs: { ...this.costs, ...s.costs }, services: s.services || null, feeInfo: s.feeInfo || null, picked: listed || s.picked || null, demo: Boolean(s.demo) });
+  }
+
   setCard({ kind, name, goal }) {
     if (kind !== undefined && !["football", "pokemon"].includes(kind)) return refuse("Pick football or Pokémon.", "kind");
     if (goal !== undefined && !["sell", "keep"].includes(goal)) return refuse("Pick sell or keep.", "goal");

@@ -27,15 +27,42 @@ function paint(canvas, img) {
   canvas.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
 }
 
-function startPage() {
-  const desk = new Desk(), pictures = {};
+// Saving an AI key reloads the page, so the desk and its small pictures are kept in this
+// browser tab until it closes. Nothing is sent anywhere.
+const KEEP = "slab-or-not";
+function keepable(img) {
+  const full = document.createElement("canvas"); paint(full, img);
+  const small = document.createElement("canvas"), k = Math.min(1, 420 / img.width);
+  small.width = Math.round(img.width * k); small.height = Math.round(img.height * k);
+  small.getContext("2d").drawImage(full, 0, 0, small.width, small.height);
+  return small.toDataURL("image/jpeg", 0.8);
+}
+async function reopen(url, station) {
+  const img = new Image(); img.src = url; await img.decode();
+  // Whole cards go back to 10 pixels per mm, so the border lines land in the right place.
+  const whole = station === "front" || station === "back", c = document.createElement("canvas");
+  c.width = whole ? 630 : img.naturalWidth; c.height = whole ? 880 : img.naturalHeight;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.getContext("2d").getImageData(0, 0, c.width, c.height);
+}
+
+async function startPage() {
+  const desk = new Desk(), pictures = {}, small = {};
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEEP));
+    if (kept) {
+      for (const s of STATIONS) if (kept.desk.scans[s] && String(kept.small[s]).startsWith("data:image/jpeg")) { pictures[s] = await reopen(kept.small[s], s); small[s] = kept.small[s]; } else delete kept.desk.scans[s];
+      desk.restore(kept.desk);
+    }
+  } catch { for (const s of STATIONS) delete pictures[s]; }
+  const keep = () => { try { sessionStorage.setItem(KEEP, JSON.stringify({ desk: desk.save(), small })); } catch { /* Works without it. */ } };
   App.page = desk;
   const form = $("#desk-form");
 
   const scanner = new Scanner({
     canvas: $("#view"), outline: $("#outline"), status: $("#scan-status"),
     onScan(station, result, picture) {
-      pictures[station] = picture;
+      pictures[station] = picture; small[station] = keepable(picture);
       desk.setScan(station, result);
       return STATIONS.find((s) => !desk.scans[s]) || null;
     },
@@ -49,9 +76,9 @@ function startPage() {
   scanner.drawOutline();
   const showStage = () => $(".stage-wrap").scrollIntoView({ block: "nearest" });
 
-  const fresh = () => { for (const s of STATIONS) delete pictures[s]; desk.clearScans(); };
+  const fresh = () => { for (const s of STATIONS) { delete pictures[s]; delete small[s]; } desk.clearScans(); };
   $("#start").onclick = () => {
-    if (desk.demo || STATIONS.every((s) => desk.scans[s])) { const was = desk.demo; fresh(); if (was) desk.setPrices({ raw: null, g10: null, g9: null, g8: null }); }
+    if (desk.demo || STATIONS.every((s) => desk.scans[s])) { const was = desk.demo; fresh(); if (was) { desk.setPrices({ raw: null, g10: null, g9: null, g8: null }); desk.setCard({ name: "" }); } }
     scanner.start(STATIONS.find((s) => !desk.scans[s]) || "front");
     showStage();
   };
@@ -98,7 +125,7 @@ function startPage() {
     catch { $("#fee-status").textContent = "Couldn't reach the fee site. Type a fee instead."; }
   };
 
-  desk.onChange(() => { drawForm(desk, form); drawShots(desk, pictures); drawNudge(desk); drawAnswer(desk); });
+  desk.onChange(() => { drawForm(desk, form); drawShots(desk, pictures); drawNudge(desk); drawAnswer(desk); keep(); });
   desk.changed();
 }
 
@@ -207,4 +234,4 @@ function drawAnswer(desk) {
   }
 }
 
-if (typeof document !== "undefined" && document.querySelector("#desk-form")) startPage();
+if (typeof document !== "undefined" && document.querySelector("#desk-form")) await startPage();
