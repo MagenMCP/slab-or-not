@@ -9,8 +9,8 @@ export const STATION_NAMES = {
   bottomRight: "Bottom right corner", bottomLeft: "Bottom left corner",
 };
 const ASK = {
-  front: "Lay the card face up and fill the outline.", back: "Flip it over and fill the outline.",
-  topLeft: "Face up again. Move in on the top left corner.", topRight: "Now the top right corner.",
+  front: "Lay the card face up. Fill the outline.", back: "Flip it over.",
+  topLeft: "Face up again. Go close on the top left corner.", topRight: "Now the top right corner.",
   bottomRight: "Now the bottom right corner.", bottomLeft: "Last one: the bottom left corner.",
 };
 const W = 720, H = 960;
@@ -35,7 +35,7 @@ export class Scanner {
     const run = ++this.run;
     this.goTo(station);
     this.setMode("starting");
-    this.say("Allow the camera to start scanning.");
+    this.say("Tap Allow to use the camera.");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("none");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1920 } } });
@@ -47,8 +47,8 @@ export class Scanner {
       if (run !== this.run) return;
       this.stop();
       this.say(error.name === "NotAllowedError"
-        ? "The camera is blocked. Allow it in your browser's site settings, then press Start scan."
-        : "No camera found here. Open this page on your phone, or try a demo card.", "warn");
+        ? "The camera is blocked. Allow it in your browser's site settings, then try again."
+        : "No camera here. Open this page on your phone, or try a sample.", "warn");
       return;
     }
     this.lastShot = null; this.previous = null; this.calm = 0;
@@ -92,16 +92,16 @@ export class Scanner {
     if (!seen.ok) {
       // One unlucky frame while holding still shouldn't start the count again.
       if (this.calm > 0) { this.calm--; return; }
-      if (seen.missing[0] === "bright") { this.say("This surface is too bright. Put the card on something dark and plain.", "warn"); return; }
-      if (seen.missing[0] === "contrast") { this.say("The card blends into the surface. Try a different color underneath.", "warn"); return; }
+      if (seen.missing[0] === "bright") { this.say("Too bright under the card. Use something dark and plain.", "warn"); return; }
+      if (seen.missing[0] === "contrast") { this.say("The card blends in. Try a different color under it.", "warn"); return; }
       const parts = seen.missing.filter((m) => SIDE_WORDS[m]);
       const many = parts.length > 2 || !parts.length;
-      this.say(many ? ASK[this.station] : `I can't see the ${parts.map((m) => SIDE_WORDS[m]).join(" or ")}. Line it up, on a plain dark background.`, "ask");
+      this.say(many ? ASK[this.station] : `I can't see the ${parts.map((m) => SIDE_WORDS[m]).join(" or ")}. Line it up.`, "ask");
       return;
     }
     const q = frameQuality(frame);
-    if (q.glare > 0.03) { this.calm = 0; this.say("Too much glare. Tilt the light away from the card.", "warn"); return; }
-    if (q.sharpness < 14) { this.calm = 0; this.say("Blurry. Back up a little and let it focus.", "warn"); return; }
+    if (q.glare > 0.03) { this.calm = 0; this.say("Too much glare. Move the light.", "warn"); return; }
+    if (q.sharpness < 14) { this.calm = 0; this.say("Blurry. Back up a little.", "warn"); return; }
     if (moved > 3) { this.calm = 0; this.say("Got it. Hold still.", "good"); return; }
     this.say("Hold still.", "good");
     if (++this.calm < 3) return;
@@ -127,8 +127,8 @@ export class Scanner {
     void this.canvas.offsetWidth;
     this.canvas.parentElement.classList.add("flash");
     const next = this.onScan(done, measured.result, measured.flat || cornerCrop(shot, done));
-    if (next) { this.goTo(next); this.say(`${STATION_NAMES[done]} done. ${ASK[next]}`, "ask"); }
-    else { this.stop(); this.say("All six scans done. Check the answer below.", "good"); }
+    if (next) { this.goTo(next); this.say(`Got it. ${ASK[next]}`, "ask"); }
+    else { this.stop(); this.say(""); }
   }
 
   /** Play a made-up card through the same measuring code. */
@@ -139,7 +139,7 @@ export class Scanner {
     for (const station of STATIONS) {
       if (run !== this.run) return;
       this.goTo(station);
-      this.say(`Demo: ${ASK[station]}`, "ask");
+      this.say(STATION_NAMES[station], "ask");
       const frame = renderFrame(spec, station, { tilt: 0.008, shift: [3, -4] });
       this.ctx.putImageData(new ImageData(frame.data, W, H), 0, 0);
       const seen = measureStation(frame, station);
@@ -153,7 +153,7 @@ export class Scanner {
       await wait(220);
     }
     this.setMode("idle");
-    this.say("Demo card scanned. Check the answer below.", "good");
+    this.say("");
   }
 
   drawOutline() {

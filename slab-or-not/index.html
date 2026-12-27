@@ -4,88 +4,76 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slab or Not: should you grade this card?</title>
-<meta name="description" content="Scan a football or Pokémon card with your camera. See its centering, corners and edges measured, and whether grading it would pay.">
+<meta name="description" content="Scan a football or Pokémon card with your camera and see whether grading it would make money.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="agent-manifest" href="agent-manifest.json">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="shore/shore.css"><link rel="stylesheet" href="styles.css">
+<script type="module" src="shore/shore.js"></script>
 <script type="module" src="js/app.js"></script>
 <script type="module" src="site.js"></script>
 </head>
-<body>
-<header class="top">
-  <a class="mark" href="#bench">Slab or Not</a>
-  <nav><a href="#numbers">Prices</a><a href="#answer">Answer</a><a href="#assistant">Ask</a></nav>
-</header>
+<body data-scene="cards">
+<div class="scene" aria-hidden="true"></div>
+<div id="glass">
+<header><a class="name" href="./">Slab or Not</a><span id="card-name" class="note"></span></header>
+<main tabindex="-1">
 
-<main>
-<section id="bench" class="bench" aria-labelledby="bench-title">
-  <div class="bench-in">
-    <div class="intro">
-      <h1 id="bench-title">Scan the card. See if grading pays.</h1>
-      <p>Front, back and all four corners. Your camera measures the card right here, and no picture leaves this device.</p>
-      <div class="buttons">
-        <button id="start" class="go">Start scan</button>
-        <button id="stop" class="plain" hidden>Stop camera</button>
-      </div>
-      <p class="demo-line">No card handy? Scan a made-up one: <button id="demo-clean" class="link">clean card</button> or <button id="demo-worn" class="link">played-with card</button></p>
-    </div>
-
-    <div class="stage-wrap"><div class="stage" id="stage">
+<section id="scan" class="view" aria-label="Scan">
+  <div class="scan-grid">
+    <div class="stage" id="stage">
       <canvas id="view" aria-label="Camera view"></canvas>
       <svg id="outline" viewBox="0 0 720 960" aria-hidden="true"></svg>
-    </div><p id="scan-status" class="scan-status" role="status">Lay the card on a plain, dark surface that stands out from its border.</p></div>
-
-    <div class="layout">
-      <h2>Six scans</h2>
-      <div class="spread" id="spread">
-        <button class="shot corner tl" data-station="topLeft"><canvas></canvas><span>Top left</span></button>
-        <button class="shot corner tr" data-station="topRight"><canvas></canvas><span>Top right</span></button>
-        <button class="shot whole front" data-station="front"><canvas></canvas><span>Front</span></button>
-        <button class="shot whole back" data-station="back"><canvas></canvas><span>Back</span></button>
-        <button class="shot corner bl" data-station="bottomLeft"><canvas></canvas><span>Bottom left</span></button>
-        <button class="shot corner br" data-station="bottomRight"><canvas></canvas><span>Bottom right</span></button>
+      <div class="marks" aria-hidden="true"><span>Centering</span><span>Corners</span><span>Edges</span></div>
+      <b id="step"></b>
+      <p id="scan-status" role="status"></p>
+    </div>
+    <div class="side">
+      <div id="intro">
+        <h1>Is your card worth grading?</h1>
+        <p class="lead">Point your camera at a football or Pokémon card. We check its condition, then do the money math.</p>
+        <div class="row"><button id="start" class="go">Scan my card</button><button id="stop" class="btn" hidden>Stop camera</button></div>
+        <div class="row sample"><span>No card?</span><button id="demo-clean" class="btn">Clean sample</button><button id="demo-worn" class="btn">Worn sample</button></div>
       </div>
-      <p class="hint">Tap a box to scan that part again.</p>
-      <details id="nudge" hidden>
-        <summary>The border lines look off</summary>
-        <p>Slide each line to where the printed border ends.</p>
-        <div id="nudge-rows"></div>
-      </details>
+      <div id="result" hidden>
+        <p class="soft">Most likely grade</p>
+        <div class="row grade"><b class="big" id="grade"></b><p id="grade-line"></p></div>
+        <fieldset><legend>Tilt it under a lamp. See anything?</legend><div id="surface" class="flaws"></div></fieldset>
+        <div class="row"><button id="next" class="go"></button><button id="rescan" class="btn">Scan a new card</button></div>
+      </div>
+      <div class="shots" id="spread">
+        <button class="shot" data-station="front"><canvas></canvas><span>Front</span><small></small></button>
+        <button class="shot" data-station="back"><canvas></canvas><span>Back</span><small></small></button>
+        <button class="shot" data-station="topLeft"><canvas></canvas><span>Top left</span><small></small></button>
+        <button class="shot" data-station="topRight"><canvas></canvas><span>Top right</span><small></small></button>
+        <button class="shot" data-station="bottomRight"><canvas></canvas><span>Low right</span><small></small></button>
+        <button class="shot" data-station="bottomLeft"><canvas></canvas><span>Low left</span><small></small></button>
+      </div>
+      <details id="nudge" hidden><summary>Border lines look off?</summary><p class="note">Slide each line to where the printed border ends.</p><div id="nudge-rows"></div></details>
     </div>
   </div>
 </section>
 
-<section id="numbers" class="sheet" aria-labelledby="numbers-title">
-  <h2 id="numbers-title">The card and its prices</h2>
+<section id="prices" class="view" aria-label="Prices" hidden>
   <form id="desk-form" autocomplete="off">
-    <fieldset class="pick"><legend>Card</legend>
-      <label><input type="radio" name="kind" value="football" checked> Football</label>
-      <label><input type="radio" name="kind" value="pokemon"> Pokémon</label>
-    </fieldset>
-    <fieldset class="pick"><legend>Plan</legend>
-      <label><input type="radio" name="goal" value="sell" checked> Sell it</label>
-      <label><input type="radio" name="goal" value="keep"> Keep it</label>
-    </fieldset>
-    <label class="wide">Card name <input name="name" maxlength="80" placeholder="Year, set, player or character, number"></label>
-    <p class="wide note">Use recent sold prices, not asking prices.</p>
-    <label>Raw <span class="money"><input name="raw" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
-    <label>As a 10 <span class="money"><input name="g10" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
-    <label>As a 9 <span class="money"><input name="g9" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
-    <label>As an 8 <small>optional</small> <span class="money"><input name="g8" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"></span></label>
-    <fieldset class="wide surface"><legend>Surface: tilt the card under a lamp. What do you see?</legend>
-      <div id="surface"></div>
-    </fieldset>
-    <div class="wide fees">
-      <div><strong>Grading fee</strong><p id="fee-line">No fee yet.</p></div>
-      <div class="fee-controls">
-        <button type="button" id="get-fees" class="solid">Get current fees</button>
-        <label>Service <select id="service" disabled><option value="">Pick for me</option></select></label>
-        <label>Or type a fee <span class="money"><input id="typed-fee" type="number" min="1" max="20000" step="0.01"></span></label>
-      </div>
-      <p id="fee-status" role="status"></p>
+    <h2>What does it sell for?</h2>
+    <div class="who">
+      <label class="wide">Card <input name="name" maxlength="80" placeholder="2020 Prizm Justin Herbert 325"></label>
+      <div class="seg" role="radiogroup" aria-label="Kind of card"><label><input type="radio" name="kind" value="football" checked>Football</label><label><input type="radio" name="kind" value="pokemon">Pokémon</label></div>
+      <div class="seg" role="radiogroup" aria-label="Your plan"><label><input type="radio" name="goal" value="sell" checked>Selling it</label><label><input type="radio" name="goal" value="keep">Keeping it</label></div>
     </div>
-    <details class="wide"><summary>Selling and mailing costs</summary>
+    <div class="prices">
+      <div class="price"><label>Not graded<span class="money"><input name="raw" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="0"></span></label><a data-sold="" target="_blank" rel="noopener noreferrer">Sold prices ↗</a></div>
+      <div class="price"><label>Graded 8 (optional)<span class="money"><input name="g8" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="0"></span></label><a data-sold="PSA 8" target="_blank" rel="noopener noreferrer">Sold prices ↗</a></div>
+      <div class="price"><label>Graded 9<span class="money"><input name="g9" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="0"></span></label><a data-sold="PSA 9" target="_blank" rel="noopener noreferrer">Sold prices ↗</a></div>
+      <div class="price"><label>Graded 10<span class="money"><input name="g10" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="0"></span></label><a data-sold="PSA 10" target="_blank" rel="noopener noreferrer">Sold prices ↗</a></div>
+    </div>
+    <p id="form-error" class="down" role="alert"></p>
+    <div class="fee tile"><div><b id="fee-big">–</b><span id="fee-line">Grading fee</span></div><button type="button" id="get-fees" class="btn">Check today's fee</button></div>
+    <p id="fee-status" class="note" role="status"></p>
+    <details><summary>Change the fee or mailing costs</summary>
       <div class="costs">
+        <label>Grading service <select id="service" disabled><option value="">Pick for me</option></select></label>
+        <label>Or type a fee, $ <input id="typed-fee" type="number" min="1" max="20000" step="0.01"></label>
         <label>Marketplace cut, % <input name="sellPercent" type="number" min="0" max="60" step="0.01"></label>
         <label>Fee per sale, $ <input name="sellFlat" type="number" min="0" max="50" step="0.01"></label>
         <label>Shipping to buyer, $ <input name="sellShipping" type="number" min="0" max="500" step="0.01"></label>
@@ -93,39 +81,40 @@
         <label>Return mail, $ <input name="mailBack" type="number" min="0" max="500" step="0.01"></label>
         <label>Cards in the box, 1 to 4 <input name="boxCount" type="number" min="1" max="4" step="1"></label>
       </div>
-      <p class="note">The 13.25% cut is eBay's trading card rate from its 2025 update. $19.99 is PSA's US return rate for 1 to 4 cards. The $8 and $5 mailing costs are our guesses. Change anything that doesn't match yours.</p>
+      <p class="note">13.25% is eBay's trading card rate from its 2025 update. $19.99 is PSA's US return rate for 1 to 4 cards. The $8 and $5 mailing costs are our guesses.</p>
     </details>
-    <p id="form-error" class="wide" role="alert"></p>
+    <button type="button" class="go" data-open="answer">See the answer</button>
   </form>
 </section>
 
-<section id="answer" class="answer" aria-labelledby="answer-title" aria-live="polite">
-  <div class="label" id="label">
-    <div><h2 id="answer-title">Scan the card and add prices</h2><p id="answer-line">You'll get a grade-it-or-not answer here, with the math.</p></div>
-    <div class="label-side" id="label-side"></div>
-  </div>
-  <div class="answer-grid">
-    <div id="odds"></div>
-    <div id="findings"></div>
+<section id="answer" class="view" aria-label="Answer" aria-live="polite" hidden>
+  <div id="wait"><h2>Almost there</h2><p class="lead" id="answer-need"></p><div class="row" id="need-buttons"></div></div>
+  <div id="ready">
+    <div class="top"><div><h2 id="answer-title"></h2><div class="big" id="answer-big"></div><p class="facts" id="answer-line"></p></div><div class="stats" id="stats"></div></div>
+    <div><p class="soft" id="bars-title"></p><div class="bars" id="bars"></div></div>
+    <div class="tiles" id="findings"></div>
+    <details><summary>How sure is this?</summary><ul id="limits" class="note"></ul><p class="note">These are estimates, not grades. Nobody can promise what a grader or a buyer will do. <a href="how-it-works.html">How the measuring works</a>.</p></details>
   </div>
 </section>
 
-<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-  <h2 id="assistant-heading">Ask about this card</h2>
-  <p>The assistant reads your measurements and prices, tries what-ifs, gets a second opinion, and can ask our fee site for current grading fees.</p>
-  <p class="assistant-note">Your messages, measurements and prices go to the AI provider you choose below. Your card pictures never do. Your scans stay in this tab until you close it.</p>
-  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+<section id="assistant" class="view assistant" aria-labelledby="assistant-heading" hidden>
+  <div class="top"><h2 id="assistant-heading">Ask about this card</h2><p id="assistant-status" role="status">Connecting… If this message stays, the assistant could not load. The rest of the page still works.</p></div>
+  <div class="chips"><button class="btn" data-ask="Explain my result in simple words.">Explain my result</button><button class="btn" data-ask="What happens if the 10 sells for 30% less?">What if prices drop?</button><button class="btn" data-ask="Give me the case against grading this card.">Argue against it</button><button class="btn" data-ask="Ask the fee site what grading this card costs today.">Check today's fee</button></div>
   <div id="agent-app">
     <div data-ns-slot="header"></div>
     <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
     <div data-ns-slot="settings"></div>
   </div>
+  <p class="note">Your messages, measurements and prices go to the AI you connect. Your card pictures never leave this device.</p>
+  <p class="note">Not connected to PSA, eBay, The Pokémon Company or the NFL. Grading fees come from <a id="fee-site" href="http://localhost:8081/">Slab Fees</a>, a separate site.</p>
 </section>
 </main>
-
-<footer>
-  <p>Slab or Not gives estimates, not grades, and nobody can promise what a grader or a buyer will do. It isn't connected to PSA, eBay, The Pokémon Company or the NFL.</p>
-  <p id="partner-line">Grading fees come from <a id="fee-site" href="http://localhost:8081/">Slab Fees</a>, a separate site. <a href="how-it-works.html">How the measuring works</a>.</p>
-</footer>
+</div>
+<nav id="tabs" aria-label="Steps">
+  <button aria-controls="scan"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 8h6v8H9z"/></svg>Scan</button>
+  <button aria-controls="prices"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5C15.500 6 14 5.500 12 5.500c-2.500 0-4.500 1-4.500 3.200 0 4.600 9.500 2 9.500 6.600 0 2.200-2 3.200-4.800 3.200-2.200 0-4-.7-5-2.300"/></svg>Prices</button>
+  <button aria-controls="answer"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Answer</button>
+  <button aria-controls="assistant"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Ask</button>
+</nav>
 </body>
 </html>

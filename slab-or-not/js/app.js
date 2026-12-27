@@ -4,12 +4,14 @@ import { Scanner, STATION_NAMES } from "./scanner.js";
 import { STATIONS, SURFACE_FLAWS } from "./estimate.js";
 import { centering, RECT_PX_PER_MM } from "./vision.js";
 import { FEE_SITE } from "./partner.js";
+import { DEMO_CARDS, renderFrame } from "./synth-card.js";
+import { openTab } from "../shore/shore.js";
 
 const $ = (s) => document.querySelector(s);
 const usd = (v) => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const round = (v) => (v < 0 ? "−" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
 const pct = (v) => (v > 0.95 ? "over 95%" : v > 0 && v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`);
-const gradeName = (g) => (g === "low" ? "6 or lower" : String(g));
+const signed = (v) => (v > 0 ? "+" : "") + round(v);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
 export class App {
@@ -66,15 +68,9 @@ async function startPage() {
       desk.setScan(station, result);
       return STATIONS.find((s) => !desk.scans[s]) || null;
     },
-    onState(s) {
-      $("#start").hidden = s.mode === "live" || s.mode === "starting";
-      $("#stop").hidden = !$("#start").hidden;
-      $("#stage").dataset.mode = s.mode;
-      for (const b of document.querySelectorAll(".shot")) b.toggleAttribute("data-now", s.mode !== "idle" && b.dataset.station === s.station);
-    },
+    onState(s) { $("#stage").dataset.mode = s.mode; drawScan(desk, s); },
   });
-  scanner.drawOutline();
-  const showStage = () => $(".stage-wrap").scrollIntoView({ block: "nearest" });
+  const showStage = () => { openTab("scan"); $("#stage").scrollIntoView({ block: "nearest" }); };
 
   const fresh = () => { for (const s of STATIONS) { delete pictures[s]; delete small[s]; } desk.clearScans(); };
   $("#start").onclick = () => {
@@ -82,13 +78,16 @@ async function startPage() {
     scanner.start(STATIONS.find((s) => !desk.scans[s]) || "front");
     showStage();
   };
-  $("#stop").onclick = () => { scanner.stop(); scanner.say("Camera off. Your scans are still here."); };
+  $("#rescan").onclick = () => $("#start").click();
+  $("#stop").onclick = () => { scanner.stop(); scanner.say(""); };
+  $("#next").onclick = () => openTab(desk.answer().money.ready ? "answer" : "prices", true);
   const demo = async (key) => {
     showStage();
     fresh();
     desk.setCard({ kind: "pokemon", name: "Comet Runner (made-up card)", goal: "sell" });
     desk.setPrices({ raw: 60, g10: 320, g9: 110, g8: 70 });
     desk.demo = true;
+    if (!desk.services) getFees();
     await scanner.demo(key);
   };
   $("#demo-clean").onclick = () => demo("clean");
@@ -98,12 +97,17 @@ async function startPage() {
     if (scanner.mode === "live") scanner.goTo(b.dataset.station); else scanner.start(b.dataset.station);
     showStage();
   };
+  // The camera stops when someone moves to another tab.
+  addEventListener("tab", (e) => {
+    if (e.detail !== "scan" && ["live", "starting"].includes(scanner.mode)) $("#stop").click();
+    if (e.detail === "prices" && !desk.services) getFees();
+  });
 
   // Form. The assistant can change the same values, so the form always redraws from the desk.
   const problem = (r) => { $("#form-error").textContent = r.ok ? "" : r.reason; };
   form.onsubmit = (e) => e.preventDefault();
   form.oninput = (e) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     if (["kind", "goal", "name"].includes(name)) problem(desk.setCard({ [name]: value }));
     else if (["raw", "g10", "g9", "g8"].includes(name)) problem(desk.setPrices({ [name]: value === "" ? null : Number(value) }));
     else if (name in desk.costs && value !== "") problem(desk.setCosts({ [name]: Number(value) }));
@@ -112,29 +116,66 @@ async function startPage() {
     } else if (e.target.id === "service") {
       $("#typed-fee").value = "";
       if (value) problem(desk.setService({ name: value })); else { desk.picked = null; desk.changed(); }
-    } else if (type === "checkbox") {
-      const on = [...form.querySelectorAll("#surface input:checked")].map((i) => i.value);
-      problem(desk.setSurface(!on.length ? null : e.target.value === "none" && e.target.checked ? ["none"] : on.filter((f) => f !== "none")));
     }
+  };
+  $("#surface").oninput = (e) => {
+    const on = [...document.querySelectorAll("#surface input:checked")].map((i) => i.value);
+    desk.setSurface(!on.length ? null : e.target.value === "none" && e.target.checked ? ["none"] : on.filter((f) => f !== "none"));
   };
   $("#surface").append(...Object.entries(SURFACE_FLAWS).map(([value, f]) => el("label", {}, el("input", { type: "checkbox", value }), " " + f.label)));
   $("#fee-site").href = `${FEE_SITE}/`;
-  $("#get-fees").onclick = async () => {
-    $("#fee-status").textContent = "Getting fees…";
+  const getFees = async () => {
     try { const r = await App.loadFees(); $("#fee-status").textContent = r.ok ? "" : r.reason; }
-    catch { $("#fee-status").textContent = "Couldn't reach the fee site. Type a fee instead."; }
+    catch { $("#fee-status").textContent = "Couldn't reach the fee site. Type a fee below."; }
   };
+  $("#get-fees").onclick = getFees;
+  if (!$("#prices").hidden && !desk.services) getFees();
 
-  desk.onChange(() => { drawForm(desk, form); drawShots(desk, pictures); drawNudge(desk); drawAnswer(desk); keep(); });
+  desk.onChange(() => { drawForm(desk, form); drawShots(desk, pictures); drawNudge(desk); drawScan(desk, scanner); drawAnswer(desk); keep(); });
   desk.changed();
+  if (!Object.keys(desk.scans).length) {
+    // Before the first scan, the screen shows a made-up card with what gets checked.
+    const hello = renderFrame(DEMO_CARDS.clean, "front");
+    scanner.ctx.putImageData(new ImageData(hello.data, hello.width, hello.height), 0, 0);
+  }
+}
+
+/** The Scan tab has four faces: nothing yet, scanning, paused, and done. */
+function drawScan(desk, scanner) {
+  const done = STATIONS.filter((s) => desk.scans[s]).length, busy = scanner.mode !== "idle", live = scanner.mode === "live" || scanner.mode === "starting";
+  const state = busy ? "busy" : done === 6 ? "done" : done ? "paused" : "hello";
+  $("#scan").dataset.state = state;
+  $("#stage").toggleAttribute("data-idle", !busy); if (!busy) $("#stage").dataset.idle = state;
+  document.body.toggleAttribute("data-camera", live);
+  $("#start").hidden = busy; $("#stop").hidden = !live;
+  $("#start").textContent = state === "paused" ? "Keep scanning" : "Scan my card";
+  for (const n of document.querySelectorAll(".sample")) n.hidden = state !== "hello";
+  $("#intro").hidden = state === "done"; $("#result").hidden = state !== "done";
+  $("#intro h1").textContent = busy ? `${STATION_NAMES[scanner.station]}` : state === "paused" ? `${done} of 6 done` : "Is your card worth grading?";
+  $("#intro .lead").textContent = busy ? (live ? "It takes the shot by itself once the card is lined up and still." : "Checking a made-up card, the same way as a real one.") : state === "paused" ? "Pick up where you stopped, or tap a box to redo it." : "Point your camera at a football or Pokémon card. We check its condition, then do the money math.";
+  $("#step").textContent = busy ? `${STATIONS.indexOf(scanner.station) + 1} of 6` : "";
+  document.querySelector('[aria-controls="scan"]').toggleAttribute("data-done", done === 6);
+  for (const b of document.querySelectorAll(".shot")) b.toggleAttribute("data-now", busy && b.dataset.station === scanner.station);
+  if (state === "done") {
+    const { est, money } = desk.answer();
+    $("#grade").textContent = est.likely === "low" ? "≤6" : est.likely;
+    $("#grade-line").textContent = `Chance of a 10: ${pct(est.odds[10])}.${est.surfaceChecked ? "" : " The camera can't see fine scratches, so check below."}`;
+    $("#next").textContent = money.ready ? "See the answer" : "Next: prices";
+  }
 }
 
 function drawForm(desk, form) {
   const put = (name, v) => { const i = form.elements[name]; if (i && i !== document.activeElement) i.value = v ?? ""; };
   form.elements.kind.value = desk.card.kind; form.elements.goal.value = desk.card.goal;
   put("name", desk.card.name);
+  $("#card-name").textContent = desk.card.name;
   for (const [k, v] of Object.entries({ ...desk.prices, ...desk.costs })) put(k, v);
-  for (const i of form.querySelectorAll("#surface input")) i.checked = Boolean(desk.surface?.includes(i.value));
+  // Links to finished eBay sales for this card. They open only when someone taps them.
+  for (const a of form.querySelectorAll("[data-sold]")) {
+    if (desk.card.name && !desk.demo) a.href = `https://www.ebay.com/sch/i.html?${new URLSearchParams({ _nkw: `${desk.card.name} ${a.dataset.sold}`.trim(), LH_Sold: "1", LH_Complete: "1" })}`;
+    else a.removeAttribute("href");
+  }
+  for (const i of document.querySelectorAll("#surface input")) i.checked = Boolean(desk.surface?.includes(i.value));
   const select = $("#service");
   if (desk.services && select.dataset.from !== JSON.stringify(desk.services)) {
     select.dataset.from = JSON.stringify(desk.services);
@@ -142,31 +183,32 @@ function drawForm(desk, form) {
     select.disabled = false;
   }
   if (desk.services) select.value = desk.services.some((s) => s === desk.picked) ? desk.picked.name : "";
-  const { service } = desk.answer();
-  $("#fee-line").textContent = service
-    ? `${service.name}: ${usd(service.price)}${service.maxValue ? `, for cards worth up to ${usd(service.maxValue)}` : ""}${service.days ? `, about ${service.days} business days` : ""}.${desk.feeInfo && desk.services?.includes(service) ? ` Prices checked ${desk.feeInfo.checked}.` : service.source ? ` From ${service.source}.` : ""}`
-    : "No fee yet.";
+  const { service, money } = desk.answer(), listed = desk.feeInfo && desk.services?.includes(service);
+  $("#fee-big").textContent = service ? usd(service.price) : "No fee yet";
+  $("#fee-line").textContent = service ? `to grade it, ${service.name}${service.days ? `, about ${service.days} business days` : ""}${listed ? `. Checked ${desk.feeInfo.checked}` : service.source ? `. From ${service.source}` : ""}` : "Getting it from Slab Fees";
+  $("#get-fees").hidden = Boolean(service);
+  document.querySelector('[aria-controls="prices"]').toggleAttribute("data-done", money.ready);
 }
 
-const cornerWord = (w) => (w === null ? "can't see wear" : w < 0.05 ? "clean" : w < 0.18 ? "a little white" : w < 0.4 ? "whitening" : "heavy white");
+const cornerWord = (w) => (w === null ? "can't tell" : w < 0.05 ? "clean" : w < 0.18 ? "a bit white" : w < 0.4 ? "white" : "very white");
+const share = (v) => (v === null ? "" : `${Math.round(Math.max(v, 100 - v))}/${Math.round(Math.min(v, 100 - v))}`);
 function drawShots(desk, pictures) {
   for (const box of document.querySelectorAll(".shot")) {
-    const s = box.dataset.station, scan = desk.scans[s], canvas = box.querySelector("canvas"), label = box.querySelector("span");
-    box.toggleAttribute("data-done", Boolean(scan));
-    const short = STATION_NAMES[s].replace(" corner", "");
-    if (!scan) { canvas.width = canvas.height = 1; label.textContent = short; continue; }
+    const s = box.dataset.station, scan = desk.scans[s], canvas = box.querySelector("canvas"), word = box.querySelector("small");
+    box.toggleAttribute("data-done", Boolean(scan)); box.dataset.tone = "";
+    if (!scan) { canvas.width = canvas.height = 1; word.textContent = ""; continue; }
     paint(canvas, pictures[s]);
     if (scan.centering) {
       const c = canvas.getContext("2d"), mm = RECT_PX_PER_MM, b = scan.borders;
-      c.strokeStyle = "#ff5a1f"; c.lineWidth = 5;
+      c.strokeStyle = "#ff5a1f"; c.lineWidth = 9;
       const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
       if (b.left) line(b.left * mm, 0, b.left * mm, canvas.height);
       if (b.right) line(canvas.width - b.right * mm, 0, canvas.width - b.right * mm, canvas.height);
       if (b.top) line(0, b.top * mm, canvas.width, b.top * mm);
       if (b.bottom) line(0, canvas.height - b.bottom * mm, canvas.width, canvas.height - b.bottom * mm);
-      const r = (v) => (v === null ? "no border" : `${Math.round(v)}/${100 - Math.round(v)}`);
-      label.textContent = scan.centering.worst === null ? `${short}: no border to measure` : `${short}: ${r(scan.centering.leftRight)} across, ${r(scan.centering.topBottom)} down`;
-    } else label.textContent = `${short}: ${cornerWord(scan.whitening)}`;
+      word.textContent = scan.centering.worst === null ? "no border" : share(scan.centering.worst);
+      if (scan.centering.worst !== null) box.dataset.tone = scan.centering.worst <= (s === "front" ? 56 : 76) ? "good" : "bad";
+    } else { word.textContent = cornerWord(scan.whitening); if (scan.whitening !== null) box.dataset.tone = scan.whitening < 0.05 ? "good" : "bad"; }
   }
 }
 
@@ -188,50 +230,44 @@ function drawNudge(desk) {
 }
 
 function drawAnswer(desk) {
-  const { est, money, service } = desk.answer(), label = $("#label"), side = $("#label-side");
-  const title = $("#answer-title"), line = $("#answer-line"), odds = $("#odds"), findings = $("#findings");
-  odds.replaceChildren(); findings.replaceChildren(); side.replaceChildren();
-  label.dataset.verdict = money.verdict || "";
-  if (!est.ready || !money.ready) {
-    const left = est.missing.length, need = money.ready ? [] : money.need;
-    title.textContent = left === 6 && need.length > 2 ? "Scan the card and add prices" : "Almost there";
-    const bits = [left ? `${left} more scan${left > 1 ? "s" : ""}` : "", need.length ? `the ${need.join(", ").replace(/, ([^,]*)$/, " and $1")}` : ""].filter(Boolean);
-    line.textContent = left === 6 && need.length > 2 ? "You'll get a grade-it-or-not answer here, with the math." : `Still needed: ${bits.join(", plus ")}.`;
-  } else {
-    const loses = Math.round(money.chanceOfLoss * 100), sell = money.selling;
-    if (money.verdict === "grade") {
-      title.textContent = loses > 50 ? "Grade it, but it's a gamble" : "Grade it";
-      line.textContent = `Grading comes out about ${round(money.average)} ahead on average.` + (loses > 50 ? ` It still loses money about ${loses} times in 100. The high grades pay for the rest.` : ` It loses money about ${loses} times in 100.`);
-    } else if (money.verdict === "raw") {
-      title.textContent = sell ? "Sell it raw" : "Leave it raw";
-      line.textContent = `Grading would cost you about ${round(Math.abs(money.average))} on average, after fees and mail.`;
-    } else {
-      title.textContent = "Too close to call";
-      line.textContent = `Grading comes out only about ${round(money.average)} ahead on average, and it loses money about ${loses} times in 100.`;
-    }
-    const low = money.lowestGoodGrade;
-    side.append(el("p", {}, el("b", { textContent: low ? (low === "low" ? "Any" : low) : "None" }), el("span", { textContent: "lowest grade that pays" })));
-    if (money.tenNeeded !== null && money.tenNeeded > 0) side.append(el("p", {}, el("b", { textContent: `${Math.round(money.tenNeeded * 100)}%` }), el("span", { textContent: `chance of a 10 to break even. Yours: ${pct(est.odds[10])}` })));
+  const { est, money, service } = desk.answer(), ready = est.ready && money.ready;
+  $("#wait").hidden = ready; $("#ready").hidden = !ready;
+  document.querySelector('[aria-controls="answer"]').toggleAttribute("data-done", ready);
+  if (!ready) {
+    const left = est.missing.length, need = money.ready ? [] : money.need, link = (tab, textContent) => { const b = el("button", { className: "btn", textContent }); b.dataset.open = tab; return b; };
+    $("#answer-need").textContent = `Still needed: ${[left ? `${left} scan${left > 1 ? "s" : ""}` : "", ...need.map((n) => `the ${n}`)].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
+    $("#need-buttons").replaceChildren(...[left ? link("scan", "Go to Scan") : "", need.length ? link("prices", "Go to Prices") : ""].filter(Boolean));
+    return;
   }
-  if (est.ready || money.ready) {
-    const table = el("table"), rows = money.ready ? money.rows : [10, 9, 8, 7, "low"].map((grade) => ({ grade }));
-    table.append(el("caption", { textContent: est.ready ? "Rough odds and what each grade would earn" : "What each grade would earn" }));
-    table.append(el("thead", {}, el("tr", {}, ...["Grade", "Odds", "Compared with raw"].map((t) => el("th", { textContent: t, scope: "col" })))));
-    const body = el("tbody");
-    for (const r of rows) {
-      const o = est.ready ? est.odds[r.grade] : null, bar = el("i"); bar.style.setProperty("--w", `${Math.round((o || 0) * 100)}%`);
-      const gain = el("td", { textContent: r.gain === undefined ? "–" : (r.gain > 0 ? "+" : "") + round(r.gain), className: r.gain > 0 ? "up" : r.gain < 0 ? "down" : "" });
-      if (r.bumped) gain.append(el("small", { textContent: `includes a bump to ${r.bumped}, ${usd(r.fee)}` }));
-      else if (r.assumed) gain.append(el("small", { textContent: "assumes it sells at the raw price" }));
-      body.append(el("tr", {}, el("th", { scope: "row", textContent: gradeName(r.grade) }), el("td", { className: "odds" }, bar, el("span", { textContent: o === null ? "–" : pct(o) })), gain));
-    }
-    table.append(body); odds.append(table);
-    if (money.ready) odds.append(el("p", { className: "note", textContent: `Counts ${usd(service.price)} grading and ${usd(money.mail)} mail per card${money.selling ? ", plus selling costs" : ""}.` }));
-  }
-  if (est.ready) {
-    findings.append(el("h3", { textContent: "What the scan found" }), el("ul", { className: "found" }, ...est.notes.map((n) => el("li", { className: n.cost ? "bad" : "good" }, el("b", { textContent: n.part }), " " + n.text))));
-    if (est.limits.length) findings.append(el("h3", { textContent: "What it can't tell you" }), el("ul", { className: "limits" }, ...est.limits.map((t) => el("li", { textContent: t }))));
-  }
+  const loses = Math.round(money.chanceOfLoss * 100), sell = money.selling, big = $("#answer-big");
+  $("#answer-title").textContent = money.verdict === "grade" ? (loses > 50 ? "Grade it, but it's a gamble" : "Grade it") : money.verdict === "raw" ? (sell ? "Sell it as it is" : "Don't grade it") : "Too close to call";
+  big.textContent = signed(money.average); big.className = `big ${money.average > 0 ? "up" : "down"}`;
+  $("#answer-line").replaceChildren(el("span", { textContent: money.average > 0 ? "what grading adds, on average" : "what grading costs you, on average" }), el("span", { textContent: `loses money ${loses} times in 100` }));
+  const low = money.lowestGoodGrade, stat = (value, text) => el("p", {}, el("b", { textContent: value }), text);
+  $("#stats").replaceChildren(stat(est.likely === "low" ? "≤6" : est.likely, "likely grade"), stat(low ? (low === "low" ? "Any" : low === 10 ? "10" : `${low}+`) : "None", "grade you need"), stat(pct(est.odds[10]), "chance of a 10"), stat(usd(money.totalCost), "to grade it"));
+
+  // One bar for each grade: how much more or less you'd end up with than not grading.
+  $("#bars-title").textContent = sell ? "What you gain or lose at each grade, next to selling it now" : "What it adds or takes away at each grade";
+  const most = Math.max(...money.rows.map((r) => r.gain), 0), least = Math.min(...money.rows.map((r) => r.gain), 0), room = 56, size = 100 - room * 100 / 150, span = most - least || 1;
+  const zero = room / 2 * 100 / 150 + (most / span) * size;
+  $("#bars").replaceChildren(...money.rows.map((r) => {
+    const h = (Math.abs(r.gain) / span) * size, bar = el("i", { className: r.gain < 0 ? "neg" : "" }), value = el("span", { textContent: signed(r.gain), className: r.gain < 0 ? "down" : "up" }), plot = el("div", { className: "plot" }, bar, value);
+    plot.style.setProperty("--zero", `${zero}%`);
+    bar.style.height = `${h}%`; bar.style.top = `${r.gain < 0 ? zero : zero - h}%`;
+    value.style.top = r.gain < 0 ? `calc(${zero + h}% + 6px)` : `calc(${zero - h}% - 25px)`;
+    const box = el("div", { className: r.grade === est.likely ? "top-odds" : "" }, plot, el("b", { textContent: r.grade === "low" ? "≤6" : r.grade }), `${pct(est.odds[r.grade])}`);
+    if (r.bumped) box.title = `Includes a bump to ${r.bumped}, ${usd(r.fee)}`; else if (r.assumed) box.title = "Assumes it sells at the not-graded price";
+    return box;
+  }));
+
+  const tile = (name, value, tone = "") => el("div", { className: "tile" }, name, el("b", { textContent: value, className: tone }));
+  const f = desk.scans.front.centering.worst, k = desk.scans.back.centering.worst, corners = est.notes.filter((n) => n.part === "Corner").length, edge = est.notes.find((n) => n.part === "Edges"), surface = est.notes.find((n) => n.part === "Surface");
+  $("#findings").replaceChildren(
+    tile("Front centering", f === null ? "No border" : share(f), f === null ? "" : f <= 56 ? "up" : "down"), tile("Back centering", k === null ? "No border" : share(k), k === null ? "" : k <= 76 ? "up" : "down"),
+    tile("Corners", corners ? `${corners} worn` : "Clean", corners ? "down" : "up"), tile("Edges", edge ? (edge.cost ? "Chipped" : "Clean") : "Can't tell", edge ? (edge.cost ? "down" : "up") : ""),
+    tile("Surface", surface ? (surface.cost ? "Flawed" : "Clean") : "Not checked", surface ? (surface.cost ? "down" : "up") : ""));
+  $("#limits").replaceChildren(...est.limits.map((t) => el("li", { textContent: t })), el("li", { textContent: `This counts ${usd(service.price)} for grading and ${usd(money.mail)} for mail${sell ? ", plus selling costs" : ""}.` }),
+    ...(money.rows.some((r) => r.assumed) ? [el("li", { textContent: "Low grades are assumed to sell for the not-graded price." })] : []), ...(money.tenNeeded > 0 ? [el("li", { textContent: `To break even you'd need about a ${Math.round(money.tenNeeded * 100)}% chance of a 10.` })] : []));
 }
 
 if (typeof document !== "undefined" && document.querySelector("#desk-form")) await startPage();

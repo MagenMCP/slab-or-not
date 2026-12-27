@@ -1,22 +1,34 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slab Fees: what card grading costs right now</title>
-<meta name="description" content="PSA card grading fees, value limits and wait times in one dated table that people and other sites' agents can read.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="agent-manifest" href="agent-manifest.json"><link rel="stylesheet" href="styles.css">
-<script type="module" src="js/page.js"></script><script type="module" src="site.js"></script></head>
-<body><main>
-<h1>What card grading costs right now</h1>
-<p id="dated">Loading the fee list…</p>
-<div class="find"><label for="value">What could your card be worth once graded?</label><span><input id="value" type="number" min="0" max="1000000" inputmode="decimal" placeholder="700"></span><p id="fit" role="status"></p></div>
-<div class="scroll"><table><caption>PSA, per card, United States</caption><thead><tr><th scope="col">Service</th><th scope="col">Price</th><th scope="col">Card value</th><th scope="col">Business days</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p>Return mail is extra. If your card grades high enough to pass a service's limit, PSA moves it up and charges the difference. Prices come from <a href="https://www.rotowire.com/article/psa-grading-cost-150804">RotoWire's fee guide</a>. Check <a href="https://www.psacard.com/info/submission-updates">PSA's own page</a> before you mail anything.</p>
-<p>Building a card site? Read the same list at <a href="fees.json">fees.json</a>, or have your agents call this one.</p>
-<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-  <h2 id="assistant-heading">Ask about fees</h2>
-  <p>The assistant finds the service that covers your card and how long it takes.</p>
-  <p class="assistant-note">Your messages and this fee list go to the AI provider you choose below.</p>
-  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+<meta name="description" content="PSA card grading fees, value limits and wait times in one dated list that people and other sites' agents can read.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="agent-manifest" href="agent-manifest.json"><link rel="stylesheet" href="shore/shore.css"><link rel="stylesheet" href="styles.css">
+<script type="module" src="shore/shore.js"></script><script type="module" src="js/page.js"></script><script type="module" src="site.js"></script></head>
+<body data-scene="cards">
+<div class="scene flip" aria-hidden="true"></div>
+<div id="glass">
+<header><a class="name" href="./">Slab Fees</a><span class="note" id="dated"></span></header>
+<main tabindex="-1">
+<section id="fees" class="view" aria-label="Fees">
+  <div class="top">
+    <div class="find"><label for="value">What could your card be worth once graded?</label><span class="money"><input id="value" type="number" min="0" max="1000000" inputmode="decimal" placeholder="700"></span></div>
+    <p id="fit" role="status"></p>
+  </div>
+  <div id="rows"></div>
+  <details><summary>Where these prices come from</summary>
+    <p class="note">PSA, per card, United States. Return mail is extra. If a card grades high enough to pass its service's limit, PSA moves it up and charges the difference. Prices come from <a href="https://www.rotowire.com/article/psa-grading-cost-150804">RotoWire's fee guide</a>. Check <a href="https://www.psacard.com/info/submission-updates">PSA's own page</a> before you mail anything.</p>
+    <p class="note">Building a card site? Read the same list at <a href="fees.json">fees.json</a>, or have your agents call this one. Slab Fees isn't connected to PSA. It's the partner site for <a id="home" href="http://127.0.0.1:8080/">Slab or Not</a>, which scans a card and tells you whether grading pays.</p>
+  </details>
+</section>
+<section id="assistant" class="view assistant" aria-labelledby="assistant-heading" hidden>
+  <div class="top"><h2 id="assistant-heading">Ask about fees</h2><p id="assistant-status" role="status">Connecting… If this message stays, the assistant could not load. The rest of the page still works.</p></div>
+  <div class="chips"><button class="btn" data-ask="Which service covers a card worth $700?">Card worth $700</button><button class="btn" data-ask="What is the cheapest way to grade a card?">Cheapest way</button><button class="btn" data-ask="Which service is fastest?">Fastest</button></div>
   <div id="agent-app"><div data-ns-slot="header"></div><div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div><div data-ns-slot="settings"></div></div>
-</section></main>
-<footer><p>Slab Fees isn't connected to PSA. It's the partner site for <a id="home" href="http://127.0.0.1:8080/">Slab or Not</a>, which scans a card and tells you whether grading pays.</p></footer>
+  <p class="note">Your messages and this fee list go to the AI you connect.</p>
+</section>
+</main></div>
+<nav id="tabs" aria-label="Pages">
+  <button aria-controls="fees"><svg class="ic" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Fees</button>
+  <button aria-controls="assistant"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Ask</button>
+</nav>
 </body></html>
